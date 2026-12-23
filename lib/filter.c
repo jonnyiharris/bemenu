@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <assert.h>
 #include <string.h>
+#include <strings.h>
 
 /**
  * Shrink struct bm_item** list pointer.
@@ -178,6 +179,40 @@ struct bm_item**
 bm_filter_dmenu_case_insensitive(struct bm_menu *menu, bool addition, uint32_t *out_nmemb)
 {
     return filter_dmenu_fun(menu, addition, bm_strupstr, bm_strnupcmp, out_nmemb);
+}
+
+/**
+ * Substring function that only matches at the start of the text before the first ':'.
+ *
+ * Used so that a typed token matches an item's hotkey and not words in its title.
+ *
+ * @param text Item text, e.g. "we: microsoft-edge".
+ * @param token Filter token to look for.
+ * @return text if the token matches the start of the hotkey part, NULL otherwise.
+ */
+static char*
+hotkey_strstr(const char *text, const char *token)
+{
+    const char *colon = strchr(text, ':');
+    size_t hotkey_len = (colon ? (size_t)(colon - text) : strlen(text));
+    size_t token_len = strlen(token);
+    if (token_len > hotkey_len || strncasecmp(text, token, token_len) != 0)
+        return NULL;
+    return (char*)text;
+}
+
+/**
+ * Filter that matches tokens against the hotkey part of each item.
+ *
+ * @param menu bm_menu instance to filter.
+ * @param addition This will be 1, if filter is same as previous filter with something appended.
+ * @param outNmemb uint32_t reference to filtered items count.
+ * @return Pointer to array of bm_item pointers.
+ */
+struct bm_item**
+bm_filter_hotkey(struct bm_menu *menu, bool addition, uint32_t *out_nmemb)
+{
+    return filter_dmenu_fun(menu, addition, hotkey_strstr, strncasecmp, out_nmemb);
 }
 
 /* vim: set ts=8 sw=4 tw=0 :*/

@@ -167,6 +167,7 @@ BM_PUBLIC enum bm_priorty bm_renderer_get_priorty(const struct bm_renderer *rend
 enum bm_filter_mode {
     BM_FILTER_MODE_DMENU,
     BM_FILTER_MODE_DMENU_CASE_INSENSITIVE,
+    BM_FILTER_MODE_HOTKEY,
     BM_FILTER_MODE_LAST
 };
 

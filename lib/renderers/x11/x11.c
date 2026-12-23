@@ -4,6 +4,7 @@
 
 #include <stdlib.h>
 #include <unistd.h>
+#include <sys/select.h>
 #include <X11/Xutil.h>
 
 static bool
@@ -13,6 +14,19 @@ render(struct bm_menu *menu)
 
     bm_x11_window_render(&x11->window, menu);
     XFlush(x11->display);
+
+    if (menu->auto_select_delay_ms && !XPending(x11->display)) {
+        int fd = ConnectionNumber(x11->display);
+        fd_set fds;
+        FD_ZERO(&fds);
+        FD_SET(fd, &fds);
+        struct timeval tv = {
+            .tv_sec = menu->auto_select_delay_ms / 1000,
+            .tv_usec = (menu->auto_select_delay_ms % 1000) * 1000,
+        };
+        if (select(fd + 1, &fds, NULL, NULL, &tv) == 0)
+            return true;
+    }
 
     XEvent ev;
     if (XNextEvent(x11->display, &ev) || XFilterEvent(&ev, x11->window.drawable))

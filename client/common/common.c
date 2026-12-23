@@ -10,6 +10,7 @@
 #include <assert.h>
 #include <fcntl.h>
 #include <sys/file.h>
+#include <time.h>
 
 static void
 disco_trap(int sig)
@@ -194,7 +195,12 @@ usage(FILE *out, const char *name)
           " --single-instance     force a single menu instance.\n"
           " --fork                always fork. (bemenu-run)\n"
           " --no-exec             do not execute command. (bemenu-run)\n"
-          " --auto-select         when one entry is left, automatically select it\n\n"
+          " --auto-select         when one entry is left, automatically select it\n"
+          " --auto-select-delay <ms>\n"
+          "                       like --auto-select, but only after the filter has\n"
+          "                       not changed for <ms> milliseconds\n"
+          " --hotkey-filter       only match the text before the first ':' of each\n"
+          "                       item, and only at its start (case insensitive)\n\n"
 
           "Use BEMENU_BACKEND env variable to force backend:\n"
           " curses               ncurses based terminal backend\n"
@@ -287,6 +293,8 @@ do_getopt(struct client *client, int *argc, char **argv[])
         { "vim-normal-mode",no_argument,     0, 'N'},
         { "accept-single",no_argument,       0, 0x11a },
         { "auto-select",  no_argument,       0, 0x11b },
+        { "auto-select-delay", required_argument, 0, 0x11d },
+        { "hotkey-filter", no_argument,     0, 0x11e },
         { "ifne",         no_argument,       0, 0x117 },
         { "single-instance",no_argument,     0, 0x11c},
         { "fork",         no_argument,       0, 0x118 },
@@ -353,6 +361,9 @@ do_getopt(struct client *client, int *argc, char **argv[])
             case 'i':
                 client->filter_mode = BM_FILTER_MODE_DMENU_CASE_INSENSITIVE;
                 break;
+            case 0x11e:
+                client->filter_mode = BM_FILTER_MODE_HOTKEY;
+                break;
             case 'F':
                 client->initial_filter = optarg;
                 break;
@@ -398,6 +409,10 @@ do_getopt(struct client *client, int *argc, char **argv[])
                 break;
             case 0x11b:
                 client->auto_select = true;
+                break;
+            case 0x11d:
+                client->auto_select = true;
+                client->auto_select_delay_ms = strtoul(optarg, NULL, 10);
                 break;
             case 0x117:
                 client->ifne = true;
@@ -586,6 +601,7 @@ menu_with_options(struct client *client)
     bm_menu_set_fixed_height(menu, client->fixed_height);
     bm_menu_set_scrollbar(menu, client->scrollbar);
     bm_menu_set_counter(menu, client->counter);
+    menu->auto_select_delay_ms = client->auto_select_delay_ms;
     bm_menu_set_vim_esc_exits(menu, client->vim_esc_exits);
     bm_menu_set_panel_overlap(menu, !client->no_overlap);
     bm_menu_set_spacing(menu, !client->no_spacing);
@@ -614,6 +630,15 @@ menu_with_options(struct client *client)
     }
 
     return menu;
+}
+
+static uint32_t
+filter_idle_ms(const struct timespec *since)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    int64_t ms = (now.tv_sec - since->tv_sec) * 1000 + (now.tv_nsec - since->tv_nsec) / 1000000;
+    return ms < 0 ? 0 : (uint32_t)ms;
 }
 
 enum bm_run_result
@@ -646,7 +671,7 @@ run_menu(const struct client *client, struct bm_menu *menu, void (*item_cb)(cons
         return BM_RUN_RESULT_CANCEL;
     }
 
-    if ((client->accept_single || client->auto_select) && item_count == 1) {
+    if ((client->accept_single || (client->auto_select && !client->auto_select_delay_ms)) && item_count == 1) {
         item_cb(client, *items);
         return BM_RUN_RESULT_SELECTED;
     }
@@ -658,13 +683,24 @@ run_menu(const struct client *client, struct bm_menu *menu, void (*item_cb)(cons
     struct bm_pointer pointer = {0};
     struct bm_touch touch = {0};
     enum bm_run_result status = BM_RUN_RESULT_RUNNING;
+    char *seen_filter = NULL;
+    struct timespec filter_changed_at = {0};
     do {
         if(client->auto_select) {
+            const char *filter = bm_menu_get_filter(menu);
+            if (!filter) filter = "";
+            if (!seen_filter || strcmp(seen_filter, filter) != 0) {
+                free(seen_filter);
+                seen_filter = strdup(filter);
+                clock_gettime(CLOCK_MONOTONIC, &filter_changed_at);
+            }
+
             uint32_t item_count;
             bm_menu_get_filtered_items(menu, &item_count);
-            if(item_count == 1) {
+            if(item_count == 1 && filter_idle_ms(&filter_changed_at) >= client->auto_select_delay_ms) {
                 struct bm_item *highlighted = bm_menu_get_highlighted_item(menu);
                 if (highlighted) {
+                    free(seen_filter);
                     item_cb(client, highlighted);
                     return BM_RUN_RESULT_SELECTED;
                 }
@@ -685,6 +721,7 @@ run_menu(const struct client *client, struct bm_menu *menu, void (*item_cb)(cons
             touch = bm_menu_poll_touch(menu);
         }
     } while ((status = bm_menu_run_with_events(menu, key, pointer, touch, unicode)) == BM_RUN_RESULT_RUNNING);
+    free(seen_filter);
 
     switch (status) {
         case BM_RUN_RESULT_SELECTED:

@@ -245,6 +245,12 @@ struct bm_menu {
     struct bm_renderer *renderer;
 
     /**
+     * If non-zero, the renderer returns after this many ms without input,
+     * so the client can re-check auto-select. Zero blocks until input.
+     */
+    uint32_t auto_select_delay_ms;
+
+    /**
      * Items contained in menu instance.
      */
     struct list items;
@@ -465,6 +471,7 @@ bool bm_renderer_activate(struct bm_renderer *renderer, struct bm_menu *menu);
 /* filter.c */
 struct bm_item** bm_filter_dmenu(struct bm_menu *menu, bool addition, uint32_t *out_nmemb);
 struct bm_item** bm_filter_dmenu_case_insensitive(struct bm_menu *menu, bool addition, uint32_t *out_nmemb);
+struct bm_item** bm_filter_hotkey(struct bm_menu *menu, bool addition, uint32_t *out_nmemb);
 
 /* list.c */
 void list_free_list(struct list *list);

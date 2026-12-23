@@ -34,6 +34,7 @@ struct client {
     bool vim_init_mode_normal;
     bool accept_single;
     bool auto_select;
+    uint32_t auto_select_delay_ms;
     bool ifne;
     bool single_instance;
     bool no_overlap;

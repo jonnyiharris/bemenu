@@ -43,7 +43,8 @@ static const char *default_colors[BM_COLOR_LAST] = {
  */
 static struct bm_item** (*filter_func[BM_FILTER_MODE_LAST])(struct bm_menu *menu, bool addition, uint32_t *out_nmemb) = {
     bm_filter_dmenu, /* BM_FILTER_DMENU */
-    bm_filter_dmenu_case_insensitive /* BM_FILTER_DMENU_CASE_INSENSITIVE */
+    bm_filter_dmenu_case_insensitive, /* BM_FILTER_DMENU_CASE_INSENSITIVE */
+    bm_filter_hotkey /* BM_FILTER_HOTKEY */
 };
 
 struct bm_menu*
