@@ -1,1 +1,19 @@
 result/
+
+# Build outputs (GNUmakefile)
+/bemenu
+/bemenu-run
+/bemenu.1
+/bemenu.pc
+*.a
+*.o
+*.so
+*.so.*
+
+# Nix
+.direnv/
+
+# Editor / OS
+*.swp
+*~
+.DS_Store
